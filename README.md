@@ -4,6 +4,10 @@
 <h1 align="center">ZashHub</h1>
 <p align="center"><b>在一个页面管理多台 OpenWrt 的 Zashboard</b></p>
 <p align="center">
+  <a href="https://github.com/Keviince/zashhub/actions/workflows/check.yml"><img alt="构建与发布" src="https://github.com/Keviince/zashhub/actions/workflows/check.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/Keviince/zashhub/pkgs/container/zashhub">GHCR 镜像</a> · Linux amd64 / arm64
+</p>
+<p align="center">
   <a href="#quickstart">快速部署</a> ·
   <a href="#authentik">Authentik 登录</a> ·
   <a href="#devices">设备接入</a> ·
@@ -36,14 +40,20 @@ ZashHub 是一个自托管的多设备控制台。左侧按分组查找路由器
 <a id="quickstart"></a>
 ## 快速部署
 
-准备一台安装了 Docker 和 Compose v2 的 Linux 服务器或 NAS、一个 HTTPS 域名以及一个 Authentik 应用。示例域名为 `zash.example.com`。首次构建需要拉取 Go 镜像和依赖，Zashboard 已随仓库提供。
+准备一台安装了 Docker 和 Compose v2 的 Linux 服务器或 NAS、一个 HTTPS 域名以及一个 Authentik 应用。示例域名为 `zash.example.com`。默认使用 GitHub Actions 构建的双架构镜像，Docker 会按主机架构选择版本。
+
+```bash
+docker pull ghcr.io/keviince/zashhub:latest
+```
 
 ### 1. 下载并准备配置
 
+首次部署只需下载 [compose.yaml](compose.yaml) 和 [.env.example](.env.example)。也可以克隆整个仓库。已有部署请直接看[更新与备份](#update)，保留原来的 `.env`。
+
 ```bash
-git clone https://github.com/Keviince/zashhub.git
-cd zashhub
-cp .env.example .env
+mkdir zashhub && cd zashhub
+curl -fsSLO https://raw.githubusercontent.com/Keviince/zashhub/main/compose.yaml
+curl -fsSLo .env https://raw.githubusercontent.com/Keviince/zashhub/main/.env.example
 chmod 600 .env
 mkdir -p data
 chmod 700 data
@@ -73,6 +83,7 @@ BIND_ADDRESS=127.0.0.1
 HOST_PORT=8787
 PUID=1000
 PGID=1000
+ZASHHUB_IMAGE=ghcr.io/keviince/zashhub:latest
 ```
 
 - `PUBLIC_URL` 填浏览器实际访问的 HTTPS 根地址，不带子路径。Issuer 请复制发现文档中的完整 `issuer` 字段，保留末尾斜杠。
@@ -86,7 +97,8 @@ PGID=1000
 
 ```bash
 docker compose config --quiet
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 docker compose ps
 docker compose logs --tail 50 zashhub
 ```
@@ -114,12 +126,19 @@ docker compose up -d
 
 已部署 [web-console](https://github.com/Keviince/web-console) 时，只需添加一个「普通链接」，指向 ZashHub 的 HTTPS 根地址。两个应用独立验证身份，可复用浏览器已有的 Authentik 登录状态。
 
+<a id="update"></a>
 ## 更新与备份
 
+在部署目录执行以下两条命令即可更新镜像。若之前是从源码部署，先用 `git pull --ff-only` 更新仓库或下载新版 [compose.yaml](compose.yaml)，保留原 `.env` 与 `data/`。从离线包迁移时请参阅[迁移说明](docs/deployment.md)。
+
 ```bash
-git pull --ff-only
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
+
+[发布工作流](.github/workflows/check.yml) 通过检查后才会推送镜像。合并到 `main` 时更新 `latest`，另保留 `sha-` 加提交哈希前 12 位的标签。推送 `vX.Y.Z` 标签时发布 `vX.Y.Z` 和 `X.Y.Z`，不覆盖 `latest`。可将 `.env` 中的 `ZASHHUB_IMAGE` 改为[已发布的具体标签](https://github.com/Keviince/zashhub/pkgs/container/zashhub)或摘要来固定版本。
+
+需要自己编译时请克隆完整仓库，使用[源码构建配置](docs/deployment.md#build)。
 
 请分开备份 `data/devices.enc` 与保存原始加密密钥的 `.env`。不要将 `.env` 提交到仓库或分享包含真实配置的 `docker compose config` 输出。只检查语法时使用 `docker compose config --quiet`。
 

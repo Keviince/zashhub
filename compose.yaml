@@ -1,12 +1,7 @@
 name: zashhub
 services:
   zashhub:
-    image: zashhub:local
-    pull_policy: never
-    build:
-      context: .
-      args:
-        GO_MODULE_PROXY: ${GO_MODULE_PROXY:-https://proxy.golang.org,direct}
+    image: ${ZASHHUB_IMAGE:-ghcr.io/keviince/zashhub:latest}
     restart: unless-stopped
     user: "${PUID:-1000}:${PGID:-1000}"
     ports:

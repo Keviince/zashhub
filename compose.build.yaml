@@ -1,0 +1,9 @@
+# Use with compose.yaml to build the current checkout locally.
+services:
+  zashhub:
+    image: zashhub:local
+    pull_policy: never
+    build:
+      context: .
+      args:
+        GO_MODULE_PROXY: ${GO_MODULE_PROXY:-https://proxy.golang.org,direct}

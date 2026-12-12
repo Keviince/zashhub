@@ -1,6 +1,23 @@
 # 部署与维护
 
-[返回首页](../README.md) · [配置模板](../.env.example) · [Compose](../compose.yaml)
+[返回首页](../README.md) · [配置模板](../.env.example) · [Compose](../compose.yaml) · [源码构建](#build)
+
+## 拉取与更新镜像
+
+默认通过 GitHub Container Registry 拉取 `ghcr.io/keviince/zashhub:latest`。部署主机只需安装 Docker 和 Compose，准备好 [compose.yaml](../compose.yaml)、按[快速部署](../README.md#quickstart)填写的 `.env` 和可写的 `data/` 目录。
+
+在部署目录执行以下命令。首次启动和更新镜像使用同一组命令。
+
+```bash
+docker compose config --quiet
+docker compose pull zashhub
+docker compose up -d
+docker compose ps
+```
+
+GitHub Actions 在 `main` 发布成功后更新 `latest`，并为该次提交保留 `sha-` 加提交哈希前 12 位的标签。推送 `vX.Y.Z` 格式的 Git 标签后，发布任务会生成 `vX.Y.Z` 和 `X.Y.Z` 两个镜像标签。若需固定版本或回退，请将 `ZASHHUB_IMAGE` 设为包含实际标签或摘要的完整镜像名，再执行上面的命令。更换版本前请备份数据和密钥。
+
+下文的[源码构建](#build)和[宿主机网络](#network)使用额外的 Compose 文件。选用这些配置时，后续所有 Compose 命令都要沿用对应的 `-f` 参数。
 
 ## 配置表
 
@@ -8,6 +25,7 @@
 
 | 变量 | 含义 |
 | --- | --- |
+| `ZASHHUB_IMAGE` | 默认 `ghcr.io/keviince/zashhub:latest`。使用 `compose.build.yaml` 时固定为本地镜像 `zashhub:local` |
 | `PUBLIC_URL` | 访问控制台的 HTTPS 根地址。不要附带路径、查询参数或默认端口 443 |
 | `OIDC_ISSUER` | [Authentik Provider](https://docs.goauthentik.io/add-secure-apps/providers/oauth2/) 的独立 issuer，保留尾部斜杠 |
 | `OIDC_CLIENT_ID` | Confidential 客户端 ID |
@@ -17,16 +35,22 @@
 | `ENCRYPTION_KEY` | 设备文件的 AES-256 密钥，32 字节，写成 64 位十六进制 |
 | `BIND_ADDRESS` / `HOST_PORT` | 默认 `127.0.0.1:8787`，只供宿主机反代访问 |
 | `PUID` / `PGID` | 容器内进程的 UID 和 GID，默认均为 1000，应与挂载目录的所有者一致 |
-| `GO_MODULE_PROXY` | 仅构建时使用，默认 `https://proxy.golang.org,direct` |
+| `GO_MODULE_PROXY` | 仅在源码构建时传给 Dockerfile，默认 `https://proxy.golang.org,direct` |
 
-默认 Compose 将两项密钥传入容器环境。能查看 Docker 容器配置的管理员也可以读取这些值。限制宿主机与 Docker 管理权限，设置 `.env` 权限为 `600`。如需自定义部署，程序仍可从 `OIDC_CLIENT_SECRET_FILE`、`ENCRYPTION_KEY_FILE` 读取挂载文件。同一个密钥只能显式选用一种来源。
+默认 Compose 将两项密钥传入容器环境。能查看 Docker 容器配置的管理员也可以读取这些值。限制宿主机与 Docker 管理权限，设置 `.env` 权限为 `600`。不要提交 `.env` 或分享完整的 `docker compose config` 输出，验证配置请使用 `docker compose config --quiet`。如需自定义部署，程序仍可从 `OIDC_CLIENT_SECRET_FILE`、`ENCRYPTION_KEY_FILE` 读取挂载文件。同一个密钥只能显式选用一种来源。
+
+## 从本地构建切换到 GHCR
+
+如果现有部署已使用 `.env` 中的 `ENCRYPTION_KEY` 和 `OIDC_CLIENT_SECRET`，请备份并保留原 `.env` 和 `data/`。更新仓库或替换 `compose.yaml` 后，去掉 `-f compose.build.yaml` 和 `--build`，按上方步骤拉取并启动。旧 `.env` 未设置 `ZASHHUB_IMAGE` 时自动使用默认镜像。如果此前固定了本地镜像名，请删除该行或改为 GHCR 镜像名。使用宿主机网络的部署仍需保留 `-f compose.yaml -f compose.host.yaml`。
+
+使用带预编译程序的离线包时，目录中的 `compose.override.yaml` 可能仍会自动启用离线构建。切换到 GHCR 时请在新目录使用新版 `compose.yaml`，或在原目录显式执行 `docker compose -f compose.yaml pull` 和 `docker compose -f compose.yaml up -d` 以跳过覆盖文件。
 
 ## 从早期离线包迁移
 
 1. 在原目录停止旧实例，备份原 `.env`、`data/` 和 `secrets/`。启动新版前不要删除这些备份。
 2. 在新目录克隆仓库，复制 `.env.example` 为 `.env`，沿用原域名、OIDC 配置、UID 和 GID。
 3. 将旧 `secrets/encryption_key` 的内容原样填入 `ENCRYPTION_KEY`。将旧 `secrets/oidc_client_secret` 的内容填入 `OIDC_CLIENT_SECRET`。不要重新生成设备加密密钥。
-4. 将旧 `data/devices.enc` 复制到新目录的 `data/`，保持原所有者和权限。执行 `docker compose up -d --build`，确认登录及设备列表正常。
+4. 将旧 `data/devices.enc` 复制到新目录的 `data/`，保持原所有者和权限。执行 `docker compose pull zashhub` 和 `docker compose up -d`，确认登录及设备列表正常。
 
 每套数据只启动一个写入实例。应用会校验密钥和加密文件完整性，遇到不匹配会停止启动。备份时保留同一套密钥与加密文件，并分开存放。
 
@@ -50,10 +74,11 @@ ZashHub 不需要 NetBird 管理令牌。它直接连接你录入的目标，没
 若宿主机可访问设备而容器无法访问，先用 NetBird IP 排除 DNS 问题，检查 Docker 网段冲突和路由。Linux 用户可选用 [宿主机网络覆盖配置](../compose.host.yaml)。该配置需要支持 `!reset` 的新版 Docker Compose，固定绑定 `127.0.0.1` 和 `HOST_PORT`，适合同机原生反代。
 
 ```bash
-docker compose -f compose.yaml -f compose.host.yaml up -d --build
+docker compose -f compose.yaml -f compose.host.yaml pull zashhub
+docker compose -f compose.yaml -f compose.host.yaml up -d
 ```
 
-后续更新、查看日志和停机也沿用这两个 `-f` 参数。
+该模式不发布 Docker 端口，`BIND_ADDRESS` 不生效。控制台监听宿主机的 `127.0.0.1:${HOST_PORT}`，请确保端口空闲。
 
 ## 控制接口与面板
 
@@ -67,6 +92,7 @@ docker compose -f compose.yaml -f compose.host.yaml up -d --build
 
 | 现象 | 处理方法 |
 | --- | --- |
+| 拉取镜像时报错 | 确认主机能访问 `ghcr.io`，所选标签已成功发布且有读取权限。也可使用下方的源码构建方式 |
 | Compose 提示变量缺失 | 确认在项目根目录创建了 `.env`，已填入客户端凭据及加密密钥 |
 | 目录权限错误 | 检查 `ls -ldn data`，将 `PUID` 和 `PGID` 改为该目录所有者的 UID 和 GID |
 | 设备密钥错误 | 核对对应控制器的 Secret。点击右上角「编辑设备」重新填写 |
@@ -76,14 +102,31 @@ docker compose -f compose.yaml -f compose.host.yaml up -d --build
 | 令牌验证失败 | 检查服务器时间、签名方式、Client ID 和客户端密钥。HS256 至少需要 32 字节的随机密钥 |
 | 白屏或没有实时流量 | 检查 iframe 策略、WebSocket、缓存及反代路径，确认反代没有改写响应头 |
 
+<a id="build"></a>
+## 从源码构建
+
+如需测试本地改动，或暂时无法拉取发布镜像，可在完整的仓库目录中使用 [compose.build.yaml](../compose.build.yaml)。该文件将镜像名改为 `zashhub:local`，禁止拉取同名服务镜像。构建仍需获取 Go 基础镜像和模块依赖。使用与默认部署相同的 `.env` 和 `data/`。
+
+```bash
+docker compose -f compose.yaml -f compose.build.yaml config --quiet
+docker compose -f compose.yaml -f compose.build.yaml up -d --build
+```
+
+同时使用宿主机网络时，改用以下命令。
+
+```bash
+docker compose -f compose.yaml -f compose.build.yaml -f compose.host.yaml up -d --build
+```
+
+更新时先获取新的源码，再次执行所选的 `up -d --build` 命令。只用默认的 `compose.yaml` 时，`--build` 不会构建本地源码。
+
 ## 开发与验证
 
-需要 Go 1.26。前端是直接嵌入可执行文件的静态资源，无需 Node.js。执行以下命令可运行测试并构建本地镜像。
+在宿主机直接运行测试需要 Go 1.26。前端是直接嵌入可执行文件的静态资源，无需 Node.js。
 
 ```bash
 go test -count=1 ./...
 go vet ./...
-docker build -t zashhub:local .
 ```
 
 - `internal/auth` 实现 OIDC 登录、签名验证、会话与 CSRF。测试使用模拟身份提供方。
