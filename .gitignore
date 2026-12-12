@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+*.env
+secrets/
+data/
+dist/
+SHA256SUMS
+*.enc
+*.key
+*.pem
+*.db
+*.log
+.DS_Store
+zashhub
+*.exe

@@ -1,0 +1,33 @@
+# 在 nginx 的 http {} 内引用本文件。修改域名、证书路径和上游地址。
+map $http_upgrade $zashhub_connection {
+    default upgrade;
+    '' close;
+}
+
+server {
+    listen 80;
+    server_name zash.example.com;
+    return 301 https://zash.example.com$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    server_name zash.example.com;
+    ssl_certificate /etc/nginx/certs/zash.example.com.fullchain.pem;
+    ssl_certificate_key /etc/nginx/certs/zash.example.com.key;
+    access_log off;
+    client_max_body_size 16m;
+
+    location / {
+        proxy_pass http://127.0.0.1:8787;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $zashhub_connection;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_buffering off;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+        proxy_redirect off;
+    }
+}

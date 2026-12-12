@@ -1,0 +1,7 @@
+# Linux only. Requires Docker Compose supporting !reset. Run together with compose.yaml.
+services:
+  zashhub:
+    network_mode: host
+    ports: !reset []
+    environment:
+      LISTEN: "127.0.0.1:${HOST_PORT:-8787}"

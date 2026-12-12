@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>ZashHub · 路由器控制台</title>
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main id="welcome">
+    <div class="access">
+      <div class="brand"><img src="/mark.svg" width="38" height="38" alt="">ZashHub</div>
+      <div class="topology" aria-hidden="true">
+        <svg viewBox="0 0 300 120" fill="none">
+          <defs>
+            <pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="6" cy="6" r="0.9" fill="currentColor" opacity=".26"/></pattern>
+            <g id="node" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="-19" y="-8" width="38" height="16" rx="5" fill="var(--surface)"/><path d="M-13 -9v-10m26 10v-10M-12 0h6M6 0h.5m5 0h.5"/></g>
+          </defs>
+          <rect width="300" height="120" fill="url(#dots)"/>
+          <g stroke="currentColor" stroke-dasharray="4 4" stroke-width="1.6"><path d="M150 48v16a9 9 0 0 0 9 9h82q9 0 9 9v9M150 64a9 9 0 0 1-9 9H59q-9 0-9 9v9M150 48v45"/></g>
+          <g fill="var(--accent)"><circle cx="94" cy="73" r="3"/><circle cx="150" cy="65" r="3"/><circle cx="206" cy="73" r="3"/></g>
+          <rect x="126" y="9" width="48" height="40" rx="9" fill="var(--accent)"/>
+          <path d="M137 19h26v19h-26zm8 1v17m6-10h6m-6 5h3" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+          <use href="#node" x="50" y="97"/><use href="#node" x="150" y="97"/><use href="#node" x="250" y="97"/>
+        </svg>
+      </div>
+      <h1>路由器控制台</h1>
+      <p id="welcomeText">正在检查登录状态…</p>
+      <a id="login" class="btn primary" href="/auth/login" hidden><i data-icon="lock"></i>使用 Authentik 登录<i data-icon="arrow"></i></a>
+      <button id="retryStart" class="btn" hidden>重试</button>
+    </div>
+  </main>
+  <div id="desk" hidden>
+    <button id="shade" aria-label="关闭设备列表" tabindex="-1"></button>
+    <aside id="sidebar" aria-label="设备列表">
+      <div class="aside-head"><div class="brand"><img src="/mark.svg" width="33" height="33" alt="">ZashHub</div><button id="hideList" class="icon" data-icon="panel" aria-label="收起设备列表" title="收起设备列表"></button></div>
+      <div class="tools">
+        <label class="search"><i data-icon="search"></i><input id="query" type="search" autocomplete="off" placeholder="搜索设备或分组" aria-label="搜索设备或分组"></label>
+        <div class="row heading"><span>我的设备 <span id="total"></span></span><button class="icon" id="checkAll" aria-label="检测全部设备" title="检测全部设备" data-icon="pulse"></button></div>
+      </div>
+      <nav id="devices"></nav>
+      <div class="aside-base">
+        <button class="btn" id="create"><i data-icon="plus"></i>添加设备</button>
+        <div class="account"><span id="avatar"></span><div class="grow"><strong id="user"></strong><small>Authentik</small></div><button class="icon" id="logout" data-icon="signout" title="退出控制台" aria-label="退出控制台"></button></div>
+      </div>
+    </aside>
+    <main id="work">
+      <header>
+        <button id="showList" class="icon" data-icon="panel" aria-label="切换设备" title="切换设备"></button>
+        <div class="target grow"><strong id="current">设备面板</strong><span id="kind"></span><span class="status" id="status"></span></div>
+        <div id="actions" class="row" hidden>
+          <button id="refresh" class="icon" title="重新连接" aria-label="重新连接" data-icon="reload"></button>
+          <button id="edit" class="icon" title="编辑设备" aria-label="编辑设备" data-icon="settings"></button>
+          <button id="expand" class="icon" title="全屏查看" aria-label="全屏查看" data-icon="expand"></button>
+        </div>
+      </header>
+      <div id="stage">
+        <section id="message" aria-live="polite">
+          <div id="messageIcon"></div><h2 id="messageTitle"></h2><p id="messageText"></p>
+          <div class="row"><button id="secondary" class="btn" hidden>编辑设备</button><button id="mainAction" class="btn primary"></button></div>
+        </section>
+      </div>
+    </main>
+  </div>
+  <dialog id="editor">
+    <form id="deviceForm">
+      <div class="row dialog-title"><h2 id="editHeading">添加设备</h2><button type="button" data-icon="close" data-close="editor" class="icon" aria-label="关闭"></button></div>
+      <label>设备名称<input id="deviceName" placeholder="例如，家里的主路由" required maxlength="80" autocomplete="off"></label>
+      <div class="split">
+        <label>插件<select id="deviceKind"><option value="nikki">Nikki</option><option value="mihomo">Mihomo</option><option value="openclash">OpenClash</option></select></label>
+        <label>分组 <span>可选</span><input id="group" maxlength="64" list="groups" autocomplete="off" placeholder="例如，家里"><datalist id="groups"></datalist></label>
+      </div>
+      <label>控制地址<input id="address" type="text" inputmode="url" placeholder="http://100.80.0.8:9090" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
+      <p class="help" id="addressHint">可粘贴完整面板链接，自动提取控制地址和密钥。地址需从服务器可达。</p>
+      <label>控制密钥 <span>Secret</span><input id="secret" type="password" maxlength="4096" autocomplete="new-password" spellcheck="false"></label>
+      <label id="clearRow" hidden><input type="checkbox" id="clearSecret">清除已保存的密钥</label>
+      <p id="formError" role="alert" hidden></p>
+      <div class="row dialog-foot"><button type="button" class="btn quiet danger" id="remove">移除设备</button><button type="button" class="btn" data-close="editor">取消</button><button id="save" type="submit" class="btn primary">保存并连接</button></div>
+    </form>
+  </dialog>
+  <dialog id="confirm"><form id="confirmForm">
+    <h2>移除设备</h2><p id="explain"></p>
+    <div class="row dialog-foot"><button class="btn" type="button" data-close="confirm">取消</button><button id="confirmDelete" class="btn destructive">确认移除</button></div>
+  </form></dialog>
+  <div role="status" id="toast" hidden></div>
+</body>
+</html>

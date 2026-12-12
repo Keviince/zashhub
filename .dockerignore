@@ -1,0 +1,17 @@
+**
+!Dockerfile*
+!go.mod
+!go.sum
+!*.go
+!internal/
+!internal/**
+!panel/
+!panel/**
+!web/
+!web/**
+!licenses/
+!licenses/**
+**/.env*
+**/*.key
+**/*.enc
+**/*.pem
