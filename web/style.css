@@ -66,9 +66,13 @@ h1{font-size:24px;letter-spacing:.3px}
 .router svg{width:20px;height:20px}
 .device[aria-current=true] .router{background:var(--surface);color:var(--accent-text)}
 .grow{flex:1;min-width:0}
-strong,small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-strong{font-weight:600}
-small{color:var(--muted);font-size:11.5px;margin-top:2px;font-variant-numeric:tabular-nums}
+strong,.account small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+strong{display:block;font-weight:600}
+small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px;font-variant-numeric:tabular-nums}
+.device small{line-height:1.4}
+.device-kind{font-weight:500}
+.device-address{overflow-wrap:anywhere}
+.device-port{display:inline-block}
 .light,.status:before{width:8px;height:8px;border-radius:50%;background:var(--dot,#adb8bb);flex:none}
 [data-state=online]{--dot:var(--ok)}
 [data-state=offline]{--dot:var(--error)}

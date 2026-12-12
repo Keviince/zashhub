@@ -129,7 +129,10 @@ function renderList(){
       row.setAttribute('aria-current',String(d.id===active?.id))
       const logo=el('span','router'), details=el('div','grow')
       icon(logo,'router')
-      details.append(el('strong','',d.name),el('small','',labels[d.kind]+' · '+new URL(d.url).host))
+      const url=new URL(d.url)
+      const address=el('small','device-address',url.hostname)
+      if(url.port)address.append(el('span','device-port',':'+url.port))
+      details.append(el('strong','',d.name),el('small','device-kind',labels[d.kind]),address)
       const light=el('span','light')
       light.dataset.state=status?.state || ''
       light.title=statuses[light.dataset.state] || '尚未检测'
