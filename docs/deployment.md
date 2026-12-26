@@ -26,7 +26,8 @@ GitHub Actions 在 `main` 发布成功后更新 `latest`，并为该次提交保
 | 变量 | 含义 |
 | --- | --- |
 | `ZASHHUB_IMAGE` | 默认 `ghcr.io/keviince/zashhub:latest`。使用 `compose.build.yaml` 时固定为本地镜像 `zashhub:local` |
-| `PUBLIC_URL` | 访问控制台的 HTTPS 根地址。不要附带路径、查询参数或默认端口 443 |
+| `AUTH_MODE` | 默认 `oauth2`，另支持 [Basic 和无认证模式](../README.md#认证模式与-webconsole)。仅 OAuth2 需要下列 OIDC 配置 |
+| `PUBLIC_URL` | 浏览器或 WebConsole 请求的根地址，OAuth2 使用 HTTPS。不要附带路径、查询参数或默认端口 443 |
 | `OIDC_ISSUER` | [Authentik Provider](https://docs.goauthentik.io/add-secure-apps/providers/oauth2/) 的独立 issuer，保留尾部斜杠 |
 | `OIDC_CLIENT_ID` | Confidential 客户端 ID |
 | `OIDC_CLIENT_SECRET` | 客户端密钥。建议用单引号包裹，避免 Compose 展开其中的美元符号 |

@@ -57,6 +57,12 @@ async function api(path,method='GET',body,device) {
   if(device) headers['If-Match']='"'+device.rev+'"'
   if(body) headers['Content-Type']='application/json'
   const res=await fetch(path,{method,headers,body:body?JSON.stringify(body):undefined,credentials:'same-origin',signal:AbortSignal.timeout(14000)})
+  if(res.status===401&&res.headers.has('WWW-Authenticate')){
+    signOut('HTTP Basic 验证失败，请检查凭据。')
+    $('login').hidden=true
+    $('retryStart').hidden=false
+    throw Error('HTTP Basic 验证失败')
+  }
   if(res.status===401){signOut(user?'登录已过期，请重新登录。':'');throw Error('请重新登录')}
   if(res.status===403&&method!=='GET'){
     user=await api('/api/me')
@@ -351,6 +357,8 @@ async function init() {
   try{
     user=await api('/api/me')
     list=await api('/api/devices')
+    $('mode').textContent=({basic:'HTTP Basic',none:'未启用认证'})[user.mode]||'Authentik'
+    $('logout').hidden=user.mode!=='oidc'
     $('user').textContent=user.name
     $('avatar').textContent=Array.from(user.name)[0].toUpperCase()
     $('welcome').hidden=true;$('desk').hidden=false
@@ -360,7 +368,7 @@ async function init() {
     select(list.find(d=>d.id===last)||list[0])
     checkAll()
   }catch(err){
-    if(!$('login').hidden)return
+    if(!$('login').hidden||!$('retryStart').hidden)return
     $('welcomeText').textContent='无法读取控制台，请检查服务器和反向代理。'
     $('retryStart').hidden=false
   }

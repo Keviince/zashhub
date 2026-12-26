@@ -16,14 +16,12 @@ import (
 	"log"
 	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"os/signal"
 	"strings"
 	"syscall"
 	"time"
 
-	"zashhub/internal/auth"
 	"zashhub/internal/devices"
 )
 
@@ -73,17 +71,12 @@ func initPanel() (fs.FS, error) {
 }
 
 func start() error {
+	mode, err := accessMode()
+	if err != nil {
+		return err
+	}
 	origin := strings.TrimRight(env("PUBLIC_URL", ""), "/")
-	u, err := url.Parse(origin)
-	if err != nil || u.Hostname() == "" || u.User != nil || u.Scheme+"://"+u.Host != origin ||
-		(u.Scheme != "https" && !(u.Scheme == "http" && (u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1" || u.Hostname() == "::1"))) {
-		return errors.New("PUBLIC_URL 须为 HTTPS 根地址，例如 https://zash.example.com")
-	}
-	alg := env("OIDC_SIGNING_ALG", "asymmetric")
-	if alg != "asymmetric" && alg != "HS256" {
-		return errors.New("OIDC_SIGNING_ALG 仅支持 asymmetric 或 HS256")
-	}
-	sec, err := readSecret("OIDC_CLIENT_SECRET", "/run/secrets/oidc_client_secret")
+	u, err := parseOrigin(origin, mode)
 	if err != nil {
 		return err
 	}
@@ -106,15 +99,15 @@ func start() error {
 
 	root, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	manager, err := auth.New(root, auth.Config{Origin: origin, Issuer: env("OIDC_ISSUER", ""), ClientID: env("OIDC_CLIENT_ID", ""), ClientSecret: sec, AllowedSub: env("OIDC_ALLOWED_SUB", ""), HS256: alg == "HS256"})
+	manager, err := newAccess(root, mode, origin)
 	if err != nil {
-		return fmt.Errorf("Authentik 初始化失败：%w", err)
+		return err
 	}
 	routeKey, err := hkdf.Key(sha256.New, key, nil, "zashhub/route/v1", 32)
 	if err != nil {
 		return err
 	}
-	app := &app{host: u.Host, origin: origin, auth: manager, store: store, panel: panel, transport: deviceTransport(), key: routeKey}
+	app := &app{mode: mode, host: u.Host, origin: origin, auth: manager, store: store, panel: panel, transport: deviceTransport(), key: routeKey}
 	srv := &http.Server{Addr: env("LISTEN", ":8080"), Handler: app.handler(), ReadHeaderTimeout: 8 * time.Second, ReadTimeout: 45 * time.Second, IdleTimeout: 90 * time.Second, MaxHeaderBytes: 32768}
 	go func() {
 		<-root.Done()
@@ -122,7 +115,7 @@ func start() error {
 		defer stop()
 		_ = srv.Shutdown(ctx)
 	}()
-	log.Printf("ZashHub · %s", origin)
+	log.Printf("ZashHub · %s · auth=%s", origin, mode)
 	if err = srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}

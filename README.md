@@ -38,7 +38,53 @@ ZashHub 是一个自托管的多设备控制台。左侧按分组查找路由器
 - **单域名部署**　Go 服务内置前端，支持 Linux amd64 和 arm64。只需一个 HTTPS 域名，无需逐台配置子域名。
 
 <a id="quickstart"></a>
-## 快速部署
+## 认证模式与 WebConsole
+
+通过 `AUTH_MODE` 选择一种模式。默认 `oauth2`，已有部署升级后保留原来的登录流程。修改 `.env` 后执行 `docker compose up -d`，保留原数据目录和 `ENCRYPTION_KEY`。
+
+| AUTH_MODE | 访问方式 | 需要的配置 |
+| --- | --- | --- |
+| `oauth2` | Authentik OIDC，兼容 `oidc` 别名 | 下文的 `OIDC_*` 变量与 HTTPS 回调 |
+| `basic` | HTTP Basic，可由 WebConsole 代填 | `BASIC_AUTH_USER` 和 `BASIC_AUTH_PASSWORD` |
+| `none` | 任何能连到服务的客户端都有完整管理权限 | 仅限受控隔离网络，禁止公开端口 |
+
+在 WebConsole 内代理时，将两个容器接入同一个受信任的 Docker 网络，移除本服务的 `ports` 映射和旧的公网反代。保留服务原有的出站网络以便访问设备。`.env` 示例为
+
+```dotenv
+AUTH_MODE=basic
+PUBLIC_URL=http://zashhub:8080
+BASIC_AUTH_USER=webconsole
+BASIC_AUTH_PASSWORD='替换为独立的随机密码'
+```
+
+用 `openssl rand -hex 32` 生成密码。也可只设置 `BASIC_AUTH_PASSWORD_FILE`，将密码文件只读挂载到对应的容器路径。用户名不能包含冒号，账号和密码会去除首尾空白。外部入口使用 HTTPS，Basic 凭据只在隔离的同机网络内用 HTTP 传递。
+
+在 WebConsole 选择「HTTP Basic Auth」，设备地址与 `PUBLIC_URL` 完全一致，入口路径为 `/`，填入上面的账号和密码。WebConsole 会重写 Host 和 Origin。`none` 对应「手动登录代理」。这两种模式均跳过 OIDC 初始化，保留 Host、来源和 CSRF 检查。通过 WebConsole 访问时请在门户退出。`GET /healthz` 仅检查进程，无需认证。
+
+## 认证模式与 WebConsole
+
+通过 `AUTH_MODE` 选择一种模式。默认 `oauth2`，已有部署升级后保留原来的登录流程。修改 `.env` 后执行 `docker compose up -d`，保留原数据目录和 `ENCRYPTION_KEY`。
+
+| AUTH_MODE | 访问方式 | 需要的配置 |
+| --- | --- | --- |
+| `oauth2` | Authentik OIDC，兼容 `oidc` 别名 | 下文的 `OIDC_*` 变量与 HTTPS 回调 |
+| `basic` | HTTP Basic，可由 WebConsole 代填 | `BASIC_AUTH_USER` 和 `BASIC_AUTH_PASSWORD` |
+| `none` | 任何能连到服务的客户端都有完整管理权限 | 仅限受控隔离网络，禁止公开端口 |
+
+在 WebConsole 内代理时，将两个容器接入同一个受信任的 Docker 网络，移除本服务的 `ports` 映射和旧的公网反代。保留服务原有的出站网络以便访问设备。`.env` 示例为
+
+```dotenv
+AUTH_MODE=basic
+PUBLIC_URL=http://zashhub:8080
+BASIC_AUTH_USER=webconsole
+BASIC_AUTH_PASSWORD='替换为独立的随机密码'
+```
+
+用 `openssl rand -hex 32` 生成密码。也可只设置 `BASIC_AUTH_PASSWORD_FILE`，将密码文件只读挂载到对应的容器路径。用户名不能包含冒号，账号和密码会去除首尾空白。外部入口使用 HTTPS，Basic 凭据只在隔离的同机网络内用 HTTP 传递。
+
+在 WebConsole 选择「HTTP Basic Auth」，设备地址与 `PUBLIC_URL` 完全一致，入口路径为 `/`，填入上面的账号和密码。WebConsole 会重写 Host 和 Origin。`none` 对应「手动登录代理」。这两种模式均跳过 OIDC 初始化，保留 Host、来源和 CSRF 检查。通过 WebConsole 访问时请在门户退出。`GET /healthz` 仅检查进程，无需认证。
+
+## 快速部署（OAuth2）（OAuth2）
 
 准备一台安装了 Docker 和 Compose v2 的 Linux 服务器或 NAS、一个 HTTPS 域名以及一个 Authentik 应用。示例域名为 `zash.example.com`。默认使用 GitHub Actions 构建的双架构镜像，Docker 会按主机架构选择版本。
 
@@ -124,7 +170,7 @@ docker compose up -d
 
 控制端口以插件中的 External Controller 设置为准。它与 LuCI 管理端口、代理流量端口用途不同。不要公开含真实 `secret` 的分享链接。
 
-已部署 [web-console](https://github.com/Keviince/web-console) 时，只需添加一个「普通链接」，指向 ZashHub 的 HTTPS 根地址。两个应用独立验证身份，可复用浏览器已有的 Authentik 登录状态。
+OAuth2 模式下OAuth2 模式下已部署 [web-console](https://github.com/Keviince/web-console) 时，只需添加一个「普通链接」，指向 ZashHub 的 HTTPS 根地址。两个应用独立验证身份，可复用浏览器已有的 Authentik 登录状态。
 
 <a id="update"></a>
 ## 更新与备份

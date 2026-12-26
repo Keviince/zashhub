@@ -28,14 +28,14 @@ type authenticator interface {
 }
 
 type app struct {
-	host, origin string
-	auth         authenticator
-	store        *devices.Store
-	panel        fs.FS
-	key          []byte
-	transport    http.RoundTripper
-	mu           sync.Mutex
-	active       map[string]lifetime
+	host, origin, mode string
+	auth               authenticator
+	store              *devices.Store
+	panel              fs.FS
+	key                []byte
+	transport          http.RoundTripper
+	mu                 sync.Mutex
+	active             map[string]lifetime
 }
 
 type lifetime struct {
@@ -61,7 +61,7 @@ func (a *app) handler() http.Handler {
 		mux.HandleFunc("GET /"+p, func(w http.ResponseWriter, r *http.Request) { serveFile(w, r, files, "web/"+p) })
 	}
 	mux.HandleFunc("GET /api/me", a.protected(func(w http.ResponseWriter, r *http.Request, s auth.Session) {
-		reply(w, 200, map[string]string{"name": s.Name, "csrfToken": s.CSRF})
+		reply(w, 200, map[string]string{"mode": a.mode, "name": s.Name, "csrfToken": s.CSRF})
 	}))
 	for _, p := range []string{"GET /api/devices", "POST /api/devices", "PUT /api/devices/{id}", "DELETE /api/devices/{id}"} {
 		mux.HandleFunc(p, a.protected(a.inventory))
@@ -69,6 +69,10 @@ func (a *app) handler() http.Handler {
 	mux.HandleFunc("POST /api/devices/{id}/test", a.protected(a.check))
 	mux.HandleFunc("GET /panel/{id}/{rev}/{file...}", a.protected(a.showPanel))
 	mux.HandleFunc("/r/{id}/{rev}/{path...}", a.protected(a.relay))
+	var routes http.Handler = mux
+	if direct, ok := a.auth.(*directAccess); ok {
+		routes = direct.gate(routes)
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("X-Content-Type-Options", "nosniff")
@@ -84,7 +88,7 @@ func (a *app) handler() http.Handler {
 			fail(w, 421, "访问域名与 PUBLIC_URL 不一致")
 			return
 		}
-		mux.ServeHTTP(w, r)
+		routes.ServeHTTP(w, r)
 	})
 }
 
